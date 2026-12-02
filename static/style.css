@@ -256,6 +256,7 @@ a.stat-card.active {
   box-shadow: 0 0 0 2px #2563eb;
 }
 
+.split-layout + .panel,
 .container > .panel {
   margin-bottom: 1.25rem;
 }
@@ -306,7 +307,7 @@ a.stat-card.active {
   }
 }
 
-/* Attack vector history chart */
+/* KEV history chart */
 .chart-panel {
   margin-bottom: 1.25rem;
 }
@@ -320,11 +321,8 @@ a.stat-card.active {
   font-size: 0.85rem;
 }
 
-.av-network { background: #257de0; }
-.av-local { background: #f47230; }
-.av-adjacent { background: #00b894; }
-.av-physical { background: #f2a600; }
-.av-unknown { background: #9ca3af; }
+.series-ransomware { background: #dc2626; }
+.series-other { background: #257de0; }
 
 .chart-legend {
   display: flex;

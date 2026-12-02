@@ -6,7 +6,11 @@
       <h1>Welcome, {{ username }}</h1>
       <p>Current known-exploited vulnerabilities and monitored products.</p>
     </div>
-    <div class="feed-status"><span></span> CISA feed live</div>
+    {% if feed_available %}
+      <div class="feed-status"><span></span> CISA feed live</div>
+    {% else %}
+      <div class="flash error">CISA feed unavailable</div>
+    {% endif %}
   </section>
 
   <section class="stat-grid">
@@ -14,7 +18,7 @@
       <div class="stat-icon">!</div>
       <div>
         <p>Known exploited</p>
-        <strong>{{ vulnerabilities|length }}</strong>
+        <strong>{{ total }}</strong>
       </div>
     </article>
     <article class="stat-card amber">
@@ -24,29 +28,62 @@
         <strong>{{ watch_items|length }}</strong>
       </div>
     </article>
-    <article class="stat-card green">
-      <div class="stat-icon">✓</div>
+    <article class="stat-card red">
+      <div class="stat-icon">⏱</div>
       <div>
-        <p>Database</p>
-        <strong>Active</strong>
+        <p>Overdue matches</p>
+        <strong>{{ overdue_total }}</strong>
       </div>
     </article>
   </section>
 
-  {% include 'attack_chart.html' %}
+  {% include 'history_chart.html' %}
 
   <section class="panel">
     <h2>Add watch item</h2>
-    <form method="post" class="watch-form">
+    <form method="post" action="{{ url_for('dashboard') }}" class="watch-form">
       <input type="text" name="vendor" placeholder="Vendor" required>
       <input type="text" name="product" placeholder="Product" required>
       <button type="submit">Add</button>
     </form>
   </section>
 
+  <section class="panel matches-panel">
+    <h2>Watchlist matches</h2>
+    {% if not watch_items %}
+      <p>Add a watch item to see matching vulnerabilities.</p>
+    {% elif not matches %}
+      <p>No known exploited vulnerabilities match your watchlist.</p>
+    {% else %}
+      <p class="chart-note">Showing {{ matches|length }} of {{ match_total }}. Ransomware use first, then newest.</p>
+      <div class="table-scroll">
+        <table>
+          <thead><tr><th>CVE</th><th>Vendor</th><th>Product</th><th>Added</th><th>Due</th><th>Ransomware</th><th>Status</th></tr></thead>
+          <tbody>
+            {% for item in matches %}
+              <tr><th>{{ item.cve_id }}</th><td>{{ item.vendor }}</td><td>{{ item.product }}</td><td>{{ item.date }}</td><td>{{ item.due_date }}</td><td>{{ item.ransomware }}</td>
+                <td>{% if item.overdue %}<span class="risk-badge">Overdue</span>{% else %}Open{% endif %}</td></tr>
+            {% endfor %}
+          </tbody>
+        </table>
+      </div>
+    {% endif %}
+  </section>
+
+  <section class="panel">
+    <h2>Filter the catalog</h2>
+    <form method="get" class="watch-form">
+      <input type="text" name="vendor" placeholder="Vendor contains" value="{{ vendor_filter }}" aria-label="Vendor filter">
+      <input type="text" name="product" placeholder="Product contains" value="{{ product_filter }}" aria-label="Product filter">
+      <button type="submit">Filter</button>
+    </form>
+    {% if filtering %}<p><a class="vendor-link" href="{{ url_for('dashboard') }}">Clear filter</a></p>{% endif %}
+  </section>
+
   <section class="split-layout">
     <div class="panel">
-      <h2>Recent vulnerabilities</h2>
+      <h2>{{ 'Filtered vulnerabilities' if filtering else 'Recent vulnerabilities' }}</h2>
+      {% if filtering %}<p class="chart-note">Showing {{ vulnerabilities|length }} of {{ found_total }} results.</p>{% endif %}
       {% for item in vulnerabilities %}
         <article class="vuln-card">
           <div class="vuln-heading">
@@ -59,7 +96,7 @@
           <p>{{ item.description }}</p>
         </article>
       {% else %}
-        <p>No feed data available right now.</p>
+        <p>{{ 'No results for this filter.' if filtering and feed_available else 'No feed data available right now.' }}</p>
       {% endfor %}
     </div>
 

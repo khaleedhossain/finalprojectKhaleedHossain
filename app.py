@@ -1,7 +1,9 @@
 import os
+import secrets
 from collections import Counter
+from datetime import date
 
-import requests
+from dotenv import load_dotenv
 from flask import Flask, flash, redirect, render_template, request, url_for
 from flask_login import (
     LoginManager,
@@ -14,12 +16,15 @@ from flask_login import (
 from flask_sqlalchemy import SQLAlchemy
 from werkzeug.security import check_password_hash, generate_password_hash
 
-from attack_history import build_history, load_attack_vectors
+from kev import build_history, fetch_catalog, filter_records, match_watchlist
 
 BASE_DIR = os.path.abspath(os.path.dirname(__file__))
+load_dotenv(os.path.join(BASE_DIR, ".env"))
+RESULT_LIMIT = 50
 
 app = Flask(__name__)
-app.config["SECRET_KEY"] = os.environ.get("SECRET_KEY", "dev-secret-key")
+# Without SECRET_KEY a random one is used, so logins end when the app restarts.
+app.config["SECRET_KEY"] = os.environ.get("SECRET_KEY") or secrets.token_hex(32)
 app.config["SQLALCHEMY_DATABASE_URI"] = os.environ.get(
     "DATABASE_URL", f"sqlite:///{os.path.join(BASE_DIR, 'app.db')}"
 )
@@ -48,44 +53,11 @@ class WatchItem(db.Model):
 
 @login_manager.user_loader
 def load_user(user_id):
-    return User.query.get(int(user_id))
+    return db.session.get(User, int(user_id))
 
 
 with app.app_context():
     db.create_all()
-
-
-def fetch_vulnerabilities(limit=8):
-    """Fetch current known exploited vulnerabilities from CISA.
-
-    Pass limit=None for the whole catalog. Returns None if the feed fails.
-    """
-    try:
-        response = requests.get(
-            "https://www.cisa.gov/sites/default/files/feeds/known_exploited_vulnerabilities.json",
-            timeout=12,
-        )
-        if response.status_code != 200:
-            return None
-
-        data = response.json()
-        records = data.get("vulnerabilities", [])[:limit]
-        results = []
-        for item in records:
-            results.append(
-                {
-                    "cve_id": item.get("cveID", "Unknown"),
-                    "vendor": item.get("vendorProject", "Unknown"),
-                    "product": item.get("product", "Unknown"),
-                    "date": item.get("dateAdded", "Unknown"),
-                    "description": item.get("shortDescription", "No summary available."),
-                    "due_date": item.get("dueDate", "Unknown"),
-                    "ransomware": item.get("knownRansomwareCampaignUse", "Unknown"),
-                }
-            )
-        return results
-    except Exception:
-        return None
 
 
 @app.route("/")
@@ -156,15 +128,39 @@ def dashboard():
         else:
             flash("Both vendor and product are required.", "error")
 
-    catalog = fetch_vulnerabilities(limit=None) or []
-    vulnerabilities = catalog[:8]
+    catalog = fetch_catalog()
+    records = catalog or []
+    vendor_filter = request.args.get("vendor", "").strip()
+    product_filter = request.args.get("product", "").strip()
+    filtering = bool(vendor_filter or product_filter)
+    if filtering:
+        found = filter_records(records, vendor_filter, product_filter)
+        shown = found[:RESULT_LIMIT]
+    else:
+        found = records
+        shown = records[:8]
+
     watch_items = WatchItem.query.filter_by(user_id=current_user.id).all()
+    matches = match_watchlist(
+        records,
+        [(item.vendor, item.product) for item in watch_items],
+        date.today().isoformat(),
+    )
     return render_template(
         "dashboard.html",
-        vulnerabilities=vulnerabilities,
+        feed_available=catalog is not None,
+        total=len(records),
+        vulnerabilities=shown,
+        found_total=len(found),
+        filtering=filtering,
+        vendor_filter=vendor_filter,
+        product_filter=product_filter,
         watch_items=watch_items,
+        matches=matches[:RESULT_LIMIT],
+        match_total=len(matches),
+        overdue_total=sum(item["overdue"] for item in matches),
         username=current_user.username,
-        history=build_history(catalog, load_attack_vectors()),
+        history=build_history(records),
     )
 
 
@@ -180,12 +176,8 @@ def vendor_detail():
     if view not in ("exploited", "products", "ransomware"):
         view = "exploited"
 
-    catalog = fetch_vulnerabilities(limit=None)
-    records = sorted(
-        (item for item in catalog or [] if item["vendor"].lower() == name.lower()),
-        key=lambda item: item["date"],
-        reverse=True,
-    )
+    catalog = fetch_catalog()
+    records = [item for item in catalog or [] if item["vendor"].lower() == name.lower()]
     watched = [
         item.product
         for item in WatchItem.query.filter_by(user_id=current_user.id).all()
@@ -220,4 +212,4 @@ def health_check():
 
 
 if __name__ == "__main__":
-    app.run(debug=True, host="0.0.0.0", port=5000)
+    app.run(debug=os.environ.get("FLASK_DEBUG") == "1", port=5000)
