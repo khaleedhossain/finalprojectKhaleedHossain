@@ -1,124 +1,109 @@
 # Cybersecurity Vulnerability Dashboard
 
-This project is a simple Flask application for tracking public cybersecurity vulnerabilities. It uses a real vulnerability feed and gives users a dashboard to review recent issues, filter by vendor, and save watchlist items. It also includes a small MCP server for AI-driven vulnerability lookup.
+This project is a simple Flask application for tracking public cybersecurity vulnerabilities. It uses one data source, the CISA Known Exploited Vulnerabilities (KEV) feed, and gives users a dashboard to review recent issues, filter by vendor, and save watchlist items. It also includes a MCP server and an Agent Skill.
+
+## Problem and need
+
+The KEV catalog lists flaws that attackers are already using, but it is long and
+not tailored to any one environment. This dashboard shows which entries match the
+products you run, which are linked to ransomware and which are past their due date.
 
 ## Features
 
-- User login and registration
-- Dashboard with recent vulnerability data
-- Chart comparing attack vectors by the year CISA added each vulnerability
-- Filter and search by vendor or product
-- Saved watchlist items, with a detail page for each watched vendor
-- MCP tools to list recent vulnerabilities, search by vendor or product, and summarize recent alerts
-- SQLite database for persistent storage
+- User registration and login
+- Recent KEV entries, with vendor and product filtering
+- Saved watchlist, with ranked matches and overdue flags
+- Vendor detail pages
+- Chart of catalog additions by year, split by known ransomware use
+- MCP server and an Agent Skill
 
-## Project Structure
+## Why CISA KEV and Flask
+
+KEV is free, needs no key and includes due dates and ransomware status. One feed
+avoids rate limits and a second data pipeline. Flask suits an application with a
+few pages and one feed, and keeps every route easy to explain.
+
+## Project structure
 
 - `app.py` - Flask web application
-- `mcp_server.py` - MCP server exposing vulnerability tools
-- `templates/` - HTML pages
-- `static/` - CSS styles
-- `app.db` - SQLite database generated when the app runs
+- `kev.py` - feed download, filtering, matching, ranking and chart data
+- `mcp_server.py` - MCP server
+- `.claude/skills/kev-watchlist-triage/` - Agent Skill
+- `templates/`, `static/` - pages and styles
+- `tests/` - unit tests
 
-## Setup
-
-1. Open a terminal in this folder.
-2. Create a virtual environment:
+## Local setup
 
 ```bash
 python3 -m venv .venv
 source .venv/bin/activate
-```
-
-3. Install the main app dependencies:
-
-```bash
 pip install -r requirements.txt
-```
-
-4. If you want the optional MCP server as well, install the extra package:
-
-```bash
-pip install 'mcp>=1.0,<2'
-```
-
-5. Copy the environment template if needed:
-
-```bash
-cp .env.example .env
-```
-
-6. Run the Flask app:
-
-```bash
+cp .env.example .env        # then set SECRET_KEY
 python app.py
 ```
 
-Then open http://127.0.0.1:5000 in your browser.
+Open http://127.0.0.1:5000. The SQLite database `app.db` is created on first run.
+Generate a secret key with `python -c "import secrets; print(secrets.token_hex(32))"`.
 
-## Attack vector data
-
-The history chart combines the live CISA feed with CVSS attack vectors from the
-[NVD](https://nvd.nist.gov/), saved in `data/attack_vectors.json`. Refresh that
-file occasionally (it can take a few minutes):
+## Tests
 
 ```bash
-python update_attack_vectors.py
+python -m unittest discover -s tests
 ```
 
-Newer vulnerabilities show as "Not scored" until the file is refreshed. This
-product uses the NVD API but is not endorsed or certified by the NVD.
-
-## Step-by-step build process
-
-### 1. Create the project structure
-Create the app, templates, and static folders first.
-
-### 2. Build the Flask app
-Set up the Flask project, configure SQLite, and create the login database models.
-
-### 3. Connect to a real API
-Use the CISA Known Exploited Vulnerabilities feed to fetch live vulnerability data.
-
-### 4. Build the dashboard
-Display a list of recent vulnerabilities and allow users to add products to a watchlist.
-
-### 5. Add basic authentication
-Create a register and login flow using Flask-Login.
-
-### 6. Add the AI component
-Use FastMCP to expose a small set of tools for searching and summarizing vulnerabilities.
-
-### 7. Test the app
-Run the app locally and verify that the dashboard loads and the login flow works.
-
-## MCP setup
-
-The dashboard itself does not require MCP to run. The MCP server is a separate optional component for the AI requirement.
-
-To run the MCP server separately:
+## MCP server
 
 ```bash
 pip install 'mcp>=1.0,<2'
-python mcp_server.py
+claude mcp add vuln-dashboard -- /absolute/path/to/final_project/.venv/bin/python /absolute/path/to/final_project/mcp_server.py
 ```
 
-If you want to register it with Claude Code, use a command similar to:
+Tools: list recent vulnerabilities, search by vendor, search by product and
+summarize recent alerts.
+
+## Agent Skill
+
+[kev-watchlist-triage](.claude/skills/kev-watchlist-triage/SKILL.md) writes a
+weekly report of new and overdue watchlist matches. Start Claude Code in this
+folder and ask for a weekly report, or run it directly:
 
 ```bash
-claude mcp add vuln-dashboard -- python /absolute/path/to/final_project/mcp_server.py
+python .claude/skills/kev-watchlist-triage/scripts/weekly_report.py --username NAME
 ```
 
-## Technical notes
+Reports are saved in `reports/`. The skill began in the INF601 Hermes Lab.
 
-- The app uses SQLite for simplicity and quick setup.
-- The vulnerability feed is provided by CISA and is served over HTTP.
-- `mcp_server.py` is intentionally small so it is easy to understand and maintain.
-- No secret API key is required for the public CISA feed.
+## Deployment (PythonAnywhere)
 
-## Recommended next steps
+These steps are planned and have not yet been verified on a live account. Free
+accounts restrict outbound requests, so first confirm that `www.cisa.gov` is
+reachable from your account.
 
-- Add filtering by severity or date
-- Add a user profile page
-- Add a search box for custom vendor names
-- Add unit tests for auth and dashboard features
+1. Open a Bash console and clone the repository.
+2. Create a virtual environment and install dependencies:
+   `python3 -m venv ~/venv && ~/venv/bin/pip install -r requirements.txt`
+3. Check the feed:
+   `~/venv/bin/python -c "import kev; print(len(kev.fetch_catalog() or []))"`
+   A result of 0 means the feed is not reachable.
+4. On the **Web** tab, add a web app with manual configuration, using the same
+   Python version, and set the virtualenv to `/home/USERNAME/venv`.
+5. Create `.env` in the project folder with a new `SECRET_KEY`. Never commit it.
+6. Replace the WSGI configuration file's contents with:
+
+   ```python
+   import sys
+   sys.path.insert(0, "/home/USERNAME/PATH/TO/final_project")
+   from app import app as application
+   ```
+
+7. Add a static files mapping from `/static/` to the project's `static` folder,
+   enable **Force HTTPS** and reload the web app.
+8. Test: open `/health`, register, log in, add a watch item and check matches.
+
+To update, run `git pull`, reinstall requirements if they changed and reload.
+
+## Known limitations
+
+- Forms do not yet have CSRF protection, and removing a watch item uses a link.
+- The feed is downloaded on each page load; caching is not implemented.
+- "Overdue" means the CISA due date has passed. The app does not track patching.
