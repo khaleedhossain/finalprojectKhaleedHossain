@@ -1,0 +1,61 @@
+{% extends 'base.html' %}
+{% block content %}
+  <p><a class="vendor-link" href="{{ url_for('dashboard') }}">&larr; Back to dashboard</a></p>
+
+  <section class="dashboard-header">
+    <div>
+      <p class="eyebrow">Vendor details</p>
+      <h1>{{ vendor }}</h1>
+      <p>Watched products: {{ watched|join(', ') if watched else 'none' }}</p>
+    </div>
+  </section>
+
+  {% if not feed_available %}
+    <section class="panel"><p>The CISA feed is not available right now. Please try again.</p></section>
+  {% elif not records %}
+    <section class="panel"><p>CISA lists no known exploited vulnerabilities for this vendor name.</p></section>
+  {% else %}
+    <nav class="stat-grid" aria-label="Vendor categories">
+      {% for key, label, total, colour, icon in [
+        ('exploited', 'Known exploited', records|length, 'red', '!'),
+        ('products', 'Affected products', product_counts|length, 'amber', '◎'),
+        ('ransomware', 'Used by ransomware', ransomware_records|length, 'red', '$')
+      ] %}
+        <a class="stat-card {{ colour }}{% if view == key %} active{% endif %}"
+           href="{{ url_for('vendor_detail', name=vendor, view=key) }}"
+           {% if view == key %}aria-current="page"{% endif %}>
+          <div class="stat-icon">{{ icon }}</div>
+          <div><p>{{ label }}</p><strong>{{ total }}</strong></div>
+        </a>
+      {% endfor %}
+    </nav>
+
+    {% if view == 'products' %}
+      <section class="panel">
+        <h2>Affected products</h2>
+        <ul class="vendor-products">
+          {% for product, count in product_counts %}
+            <li>{{ product }} ({{ count }})</li>
+          {% endfor %}
+        </ul>
+      </section>
+    {% else %}
+      <section class="panel">
+        <h2>{{ 'Used by ransomware' if view == 'ransomware' else 'Known exploited vulnerabilities' }}</h2>
+        {% for item in (ransomware_records if view == 'ransomware' else records) %}
+          <article class="vuln-card">
+            <div class="vuln-heading">
+              <h3>{{ item.cve_id }}</h3>
+              {% if item.ransomware == 'Known' %}<span class="risk-badge">Ransomware</span>{% endif %}
+            </div>
+            <p><strong>Product:</strong> {{ item.product }}</p>
+            <p><strong>Added:</strong> {{ item.date }} &middot; <strong>Remediation due:</strong> {{ item.due_date }}</p>
+            <p>{{ item.description }}</p>
+          </article>
+        {% else %}
+          <p>CISA records no known ransomware use for this vendor.</p>
+        {% endfor %}
+      </section>
+    {% endif %}
+  {% endif %}
+{% endblock %}

@@ -1,0 +1,68 @@
+<section class="panel chart-panel">
+  <h2>Attack vector history</h2>
+  {% if not history %}
+    <p>The chart is not available right now.</p>
+  {% else %}
+    <p class="chart-note">Known exploited vulnerabilities by the year CISA added them.
+      {{ history.latest_year }} is a partial year.</p>
+    {% if history.earlier_share is not none and history.latest_share is not none %}
+      <p><strong>Network attacks: {{ history.latest_share }}% in {{ history.latest_year }}</strong>,
+        compared with {{ history.earlier_share }}% in earlier years (scored entries only).</p>
+    {% endif %}
+
+    <ul class="chart-legend">
+      {% for key, label in history.series %}
+        <li><span class="swatch av-{{ key|lower }}"></span>{{ label }}</li>
+      {% endfor %}
+    </ul>
+
+    <div class="chart">
+      <div class="chart-axis" aria-hidden="true">
+        {% for tick in history.ticks %}
+          <span style="bottom: {{ 100 * tick / history.axis_max }}%">{{ tick }}</span>
+        {% endfor %}
+      </div>
+      <div class="chart-plot">
+        {% for tick in history.ticks %}
+          <i class="gridline" style="bottom: {{ 100 * tick / history.axis_max }}%"></i>
+        {% endfor %}
+        {% for row in history.years %}
+          <div class="chart-column" tabindex="0"
+               aria-label="{{ row.year }}: {{ row.total }} vulnerabilities{% for key, label in history.series %}, {{ label }} {{ row.counts[key] }}{% endfor %}">
+            <div class="chart-bar" style="height: {{ 100 * row.total / history.axis_max }}%">
+              <span class="chart-total">{{ row.total }}</span>
+              {% for key, label in history.series if row.counts[key] %}
+                <b class="av-{{ key|lower }}" style="flex-grow: {{ row.counts[key] }}"></b>
+              {% endfor %}
+            </div>
+            <span class="chart-year">{{ row.year }}</span>
+            <div class="chart-tooltip" aria-hidden="true">
+              <strong>{{ row.year }}: {{ row.total }}</strong>
+              {% for key, label in history.series %}
+                <span><i class="swatch av-{{ key|lower }}"></i>{{ label }} <em>{{ row.counts[key] }}</em></span>
+              {% endfor %}
+            </div>
+          </div>
+        {% endfor %}
+      </div>
+    </div>
+
+    <details>
+      <summary>Show as table</summary>
+      <div class="table-scroll">
+        <table>
+          <thead>
+            <tr><th>Year</th>{% for key, label in history.series %}<th>{{ label }}</th>{% endfor %}<th>Total</th></tr>
+          </thead>
+          <tbody>
+            {% for row in history.years %}
+              <tr><th>{{ row.year }}</th>{% for key, label in history.series %}<td>{{ row.counts[key] }}</td>{% endfor %}<td>{{ row.total }}</td></tr>
+            {% endfor %}
+          </tbody>
+        </table>
+      </div>
+    </details>
+    <p class="chart-note">Attack vectors from CVSS scores retrieved {{ history.retrieved }}.
+      This product uses the NVD API but is not endorsed or certified by the NVD.</p>
+  {% endif %}
+</section>

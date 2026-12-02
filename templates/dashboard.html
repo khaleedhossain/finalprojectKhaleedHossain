@@ -1,0 +1,81 @@
+{% extends 'base.html' %}
+{% block content %}
+  <section class="dashboard-header">
+    <div>
+      <p class="eyebrow">Security operations overview</p>
+      <h1>Welcome, {{ username }}</h1>
+      <p>Current known-exploited vulnerabilities and monitored products.</p>
+    </div>
+    <div class="feed-status"><span></span> CISA feed live</div>
+  </section>
+
+  <section class="stat-grid">
+    <article class="stat-card red">
+      <div class="stat-icon">!</div>
+      <div>
+        <p>Known exploited</p>
+        <strong>{{ vulnerabilities|length }}</strong>
+      </div>
+    </article>
+    <article class="stat-card amber">
+      <div class="stat-icon">◎</div>
+      <div>
+        <p>Watchlist items</p>
+        <strong>{{ watch_items|length }}</strong>
+      </div>
+    </article>
+    <article class="stat-card green">
+      <div class="stat-icon">✓</div>
+      <div>
+        <p>Database</p>
+        <strong>Active</strong>
+      </div>
+    </article>
+  </section>
+
+  {% include 'attack_chart.html' %}
+
+  <section class="panel">
+    <h2>Add watch item</h2>
+    <form method="post" class="watch-form">
+      <input type="text" name="vendor" placeholder="Vendor" required>
+      <input type="text" name="product" placeholder="Product" required>
+      <button type="submit">Add</button>
+    </form>
+  </section>
+
+  <section class="split-layout">
+    <div class="panel">
+      <h2>Recent vulnerabilities</h2>
+      {% for item in vulnerabilities %}
+        <article class="vuln-card">
+          <div class="vuln-heading">
+            <h3>{{ item.cve_id }}</h3>
+            <span class="risk-badge">High risk</span>
+          </div>
+          <p><strong>Vendor:</strong> {{ item.vendor }}</p>
+          <p><strong>Product:</strong> {{ item.product }}</p>
+          <p><strong>Date:</strong> {{ item.date }}</p>
+          <p>{{ item.description }}</p>
+        </article>
+      {% else %}
+        <p>No feed data available right now.</p>
+      {% endfor %}
+    </div>
+
+    <div class="panel">
+      <h2>My watchlist</h2>
+      {% for item in watch_items %}
+        <div class="watch-item">
+          <span>
+            <a class="vendor-link" href="{{ url_for('vendor_detail', name=item.vendor) }}">{{ item.vendor }}</a>
+            / {{ item.product }}
+          </span>
+          <a class="remove-link" href="{{ url_for('delete_watch_item', item_id=item.id) }}">Remove</a>
+        </div>
+      {% else %}
+        <p>No items saved yet.</p>
+      {% endfor %}
+    </div>
+  </section>
+{% endblock %}
