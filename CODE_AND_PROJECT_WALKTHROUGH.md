@@ -33,7 +33,11 @@ Browser -> /dashboard -> dashboard() -> CISA API -> SQLite -> dashboard.html -> 
 ## 3. File structure
 
 - `app.py` starts the Flask app and contains routes and database models.
-- `mcp_server.py` exposes optional MCP tools.
+- `mcp_server.py` exposes MCP tools.
+- `kev.py` downloads the feed and handles filtering, matching, ranking and chart data.
+- `.claude/skills/kev-watchlist-triage/` is the Agent Skill that writes the weekly report.
+- `templates/history_chart.html` draws the yearly additions chart.
+- `tests/test_app.py` holds the unit tests.
 - `templates/base.html` provides the common page layout and navigation.
 - `templates/login.html` contains the login form.
 - `templates/register.html` contains the registration form.
@@ -51,7 +55,8 @@ Browser -> /dashboard -> dashboard() -> CISA API -> SQLite -> dashboard.html -> 
 The app imports:
 
 - `os` for paths and environment variables;
-- `requests` for public API calls;
+- functions from `kev.py` for the feed and matching;
+- `load_dotenv` to read settings from `.env`;
 - Flask helpers for routes, redirects, templates, forms, and messages;
 - Flask-Login helpers for authentication;
 - SQLAlchemy for database models and queries;
@@ -104,22 +109,19 @@ During login, `check_password_hash(user.password_hash, password)` compares the e
 
 ## 5. How API retrieval works
 
-The `fetch_vulnerabilities()` function requests CISA's public JSON feed.
+`fetch_catalog()` in `kev.py` requests CISA's public JSON feed.
 
 It performs these steps:
 
-1. Send an HTTP GET request with `requests.get()`.
-2. Set a 12-second timeout so the app does not wait forever.
-3. Check that the status code is 200.
-4. Convert the JSON response into Python data with `response.json()`.
-5. Read the `vulnerabilities` list.
-6. Limit the result to eight items.
-7. Transform each API record into a simpler dictionary.
-8. Return an empty list if the feed is unavailable or returns invalid data.
+1. Send an HTTP GET request with a 12-second timeout.
+2. Raise an error for an unsuccessful status code.
+3. Convert each entry into a dictionary with `cve_id`, `vendor`, `product`, `date`, `description`, `due_date` and `ransomware`.
+4. Sort the records newest first.
+5. Return `None` if the feed is unavailable or invalid, so the page can say so.
 
-The template receives fields such as `cve_id`, `vendor`, `product`, `date`, and `description`.
+`match_watchlist()` keeps records whose vendor equals a watched vendor and whose product contains the watched product, ignoring case. It ranks known ransomware use first, then newest date, then CVE ID, and marks records overdue when the due date is before today. The web app and the Agent Skill both use this function.
 
-Because CISA's public feed does not require an API key in this implementation, no secret key is included in the source code.
+The feed needs no API key.
 
 ## 6. How the routes work
 
@@ -161,9 +163,10 @@ A POST request is used to add a watch item. The route reads the vendor and produ
 
 A GET request:
 
-1. calls `fetch_vulnerabilities()`;
-2. retrieves the current user's watchlist;
-3. passes all values to `dashboard.html`.
+1. calls `fetch_catalog()`;
+2. applies the optional vendor and product filter from the URL;
+3. retrieves the current user's watchlist and ranks the matches;
+4. builds the chart data and passes everything to `dashboard.html`.
 
 ### `/watch/<int:item_id>/delete`
 
@@ -186,7 +189,7 @@ Common template features in this project include:
 
 `dashboard.html` passes data from `app.py` into visual cards. For example:
 
-- `vulnerabilities|length` counts vulnerability records;
+- `total` is the number of catalog records;
 - `watch_items|length` counts saved watch items;
 - `{% for item in vulnerabilities %}` creates one card per record.
 
@@ -196,7 +199,8 @@ The CSS in `static/style.css` separates each status color by class:
 
 - red is used for known-exploited or high-risk information;
 - amber is used for watchlist or attention items;
-- green indicates the database or feed is available.
+- green indicates the feed is available;
+- in the chart, red is known ransomware use and blue is everything else.
 
 Classes such as `stat-card red`, `stat-card amber`, and `stat-card green` apply separate border/background/icon styles.
 
@@ -215,7 +219,9 @@ A function decorated with `@mcp.tool()` becomes a callable tool. The function do
 The server currently provides:
 
 - `list_recent_vulnerabilities(limit=5)` — lists recent CISA vulnerabilities;
-- `search_vulnerabilities_by_vendor(vendor, limit=5)` — searches by vendor name.
+- `search_vulnerabilities_by_vendor(vendor, limit=5)` — searches by vendor name;
+- `search_vulnerabilities_by_product(product, limit=5)` — searches by product name;
+- `summarize_recent_alerts(days=30)` — totals, top vendors and newest alerts.
 
 Claude Code or another MCP host can call these tools by name. The MCP server does not replace the Flask app; it provides a separate machine-readable interface for AI use.
 
@@ -244,11 +250,11 @@ Suggested live explanation:
 2. Explain that Flask-Login protects the dashboard.
 3. Log in with an existing account or register a new account.
 4. Explain that `dashboard()` receives the request and loads the CISA feed.
-5. Point out the red, amber, and green summary cards.
+5. Point out the summary cards, watchlist matches, overdue flags, filter and chart.
 6. Add a vendor and product to the watchlist.
 7. Show that SQLite stored the watchlist item.
 8. Remove the item and show that the correct database record was deleted.
-9. Explain that `mcp_server.py` exposes separate agent tools.
+9. Explain that `mcp_server.py` exposes separate agent tools, then ask Claude Code for a weekly report to show the skill.
 10. Explain how Jinja templates turn Python data into HTML.
 
 ## 12. Common concepts to explain confidently
@@ -266,4 +272,4 @@ Suggested live explanation:
 
 ## 13. Simple explanation for a nontechnical audience
 
-The dashboard is a Flask website connected to CISA's public security-feed. A user creates an account and logs in. The server asks CISA for recent known-exploited vulnerabilities and converts the response into easy-to-read cards. The user can save vendor and product items in the SQLite database. Red, amber, and green cards help identify important information quickly. The optional MCP server lets an AI assistant access selected vulnerability information through tools.
+The dashboard is a Flask website connected to CISA's public security-feed. A user creates an account and logs in. The server asks CISA for recent known-exploited vulnerabilities and converts the response into easy-to-read cards. The user can save vendor and product items in the SQLite database. Color and overdue labels help identify important information quickly. The optional MCP server lets an AI assistant access selected vulnerability information through tools.
