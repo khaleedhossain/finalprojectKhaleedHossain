@@ -3,3 +3,6 @@ Flask-Login==0.6.3
 Flask-SQLAlchemy==3.1.1
 requests==2.32.3
 python-dotenv==1.0.1
+mcp>=1.0,<2
+# Newer releases have no prebuilt package for some older macOS versions.
+cryptography<49

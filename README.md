@@ -53,8 +53,9 @@ python -m unittest discover -s tests
 
 ## MCP server
 
+The MCP package is included in `requirements.txt`.
+
 ```bash
-pip install 'mcp>=1.0,<2'
 claude mcp add vuln-dashboard -- /absolute/path/to/final_project/.venv/bin/python /absolute/path/to/final_project/mcp_server.py
 ```
 
