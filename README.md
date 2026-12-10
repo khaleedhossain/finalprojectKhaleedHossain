@@ -77,9 +77,10 @@ Reports are saved in `reports/`. The skill began in the INF601 Hermes Lab.
 
 ## Deployment (PythonAnywhere)
 
-These steps are planned and have not yet been verified on a live account. Free
-accounts restrict outbound requests, so first confirm that `www.cisa.gov` is
-reachable from your account.
+PythonAnywhere's free plan blocks outbound requests to `www.cisa.gov`. When the
+main feed fails, `kev.py` downloads the same file from CISA's own GitHub copy
+(`cisagov/kev-data`), which free accounts can reach. That copy can be up to a day
+behind the main feed.
 
 1. Open a Bash console and clone the repository:
    `git clone https://github.com/khaleedhossain/finalprojectKhaleedHossain.git`
@@ -88,7 +89,7 @@ reachable from your account.
    `python3 -m venv ~/venv && ~/venv/bin/pip install -r requirements.txt`
 3. Check the feed:
    `~/venv/bin/python -c "import kev; print(len(kev.fetch_catalog() or []))"`
-   A result of 0 means the feed is not reachable.
+   A result of 0 means neither source is reachable.
 4. On the **Web** tab, add a web app with manual configuration, using the same
    Python version, and set the virtualenv to `/home/USERNAME/venv`.
 5. Create `.env` in the project folder with a new `SECRET_KEY`. Never commit it.

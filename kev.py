@@ -5,6 +5,12 @@ from collections import Counter
 import requests
 
 FEED_URL = "https://www.cisa.gov/sites/default/files/feeds/known_exploited_vulnerabilities.json"
+# CISA's own copy of the same file on GitHub. PythonAnywhere's free plan can
+# reach GitHub but not cisa.gov, so this is tried if the main feed fails.
+MIRROR_URL = (
+    "https://raw.githubusercontent.com/cisagov/kev-data/main/"
+    "known_exploited_vulnerabilities.json"
+)
 
 # Order is fixed so that each chart series always keeps the same colour.
 SERIES = [("ransomware", "Known ransomware use"), ("other", "No known ransomware use")]
@@ -28,13 +34,15 @@ def parse_feed(data):
 
 
 def fetch_catalog():
-    """Download the whole catalog. Returns None if the feed fails."""
-    try:
-        response = requests.get(FEED_URL, timeout=12)
-        response.raise_for_status()
-        return parse_feed(response.json())
-    except (requests.RequestException, ValueError, AttributeError):
-        return None
+    """Download the whole catalog. Returns None if both sources fail."""
+    for url in (FEED_URL, MIRROR_URL):
+        try:
+            response = requests.get(url, timeout=12)
+            response.raise_for_status()
+            return parse_feed(response.json())
+        except (requests.RequestException, ValueError, AttributeError):
+            continue
+    return None
 
 
 def filter_records(records, vendor="", product=""):

@@ -51,6 +51,18 @@ class MatchingTests(unittest.TestCase):
         self.assertEqual([r["cve_id"] for r in new], ["CVE-2"])
         self.assertEqual(len(overdue), 2)
 
+    def test_fetch_falls_back_to_mirror(self):
+        mirror = unittest.mock.Mock()
+        mirror.json.return_value = {"vulnerabilities": [entry("CVE-9", "A", "B", "2026-01-01", "")]}
+
+        def fake_get(url, timeout):
+            if url == kev.FEED_URL:
+                raise kev.requests.ConnectionError("blocked")
+            return mirror
+
+        with patch("kev.requests.get", side_effect=fake_get):
+            self.assertEqual(kev.fetch_catalog()[0]["cve_id"], "CVE-9")
+
 
 @patch("app.fetch_catalog", return_value=RECORDS)
 class WebTests(unittest.TestCase):
