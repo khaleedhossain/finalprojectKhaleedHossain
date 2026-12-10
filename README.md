@@ -1,5 +1,7 @@
 # Cybersecurity Vulnerability Dashboard
 
+**Live site:** https://khaleedhossain.pythonanywhere.com
+
 This project is a simple Flask application for tracking public cybersecurity vulnerabilities. It uses one data source, the CISA Known Exploited Vulnerabilities (KEV) feed, and gives users a dashboard to review recent issues, filter by vendor, and save watchlist items. It also includes a MCP server and an Agent Skill.
 
 ## Problem and need
@@ -76,6 +78,8 @@ python .claude/skills/kev-watchlist-triage/scripts/weekly_report.py --username N
 Reports are saved in `reports/`. The skill began in the INF601 Hermes Lab.
 
 ## Deployment (PythonAnywhere)
+
+The app is deployed at https://khaleedhossain.pythonanywhere.com using these steps.
 
 PythonAnywhere's free plan blocks outbound requests to `www.cisa.gov`. When the
 main feed fails, `kev.py` downloads the same file from CISA's own GitHub copy
