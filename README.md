@@ -81,7 +81,9 @@ These steps are planned and have not yet been verified on a live account. Free
 accounts restrict outbound requests, so first confirm that `www.cisa.gov` is
 reachable from your account.
 
-1. Open a Bash console and clone the repository.
+1. Open a Bash console and clone the repository:
+   `git clone https://github.com/khaleedhossain/finalprojectKhaleedHossain.git`
+   then `cd finalprojectKhaleedHossain`.
 2. Create a virtual environment and install dependencies:
    `python3 -m venv ~/venv && ~/venv/bin/pip install -r requirements.txt`
 3. Check the feed:
@@ -94,7 +96,7 @@ reachable from your account.
 
    ```python
    import sys
-   sys.path.insert(0, "/home/USERNAME/Final_project")
+   sys.path.insert(0, "/home/USERNAME/finalprojectKhaleedHossain")
    from app import app as application
    ```
 
