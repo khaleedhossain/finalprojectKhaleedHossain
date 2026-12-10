@@ -56,11 +56,12 @@ python -m unittest discover -s tests
 The MCP package is included in `requirements.txt`.
 
 ```bash
-claude mcp add vuln-dashboard -- /absolute/path/to/final_project/.venv/bin/python /absolute/path/to/final_project/mcp_server.py
+claude mcp add vuln-dashboard -- /absolute/path/to/Final_project/.venv/bin/python /absolute/path/to/Final_project/mcp_server.py
 ```
 
 Tools: list recent vulnerabilities, search by vendor, search by product and
-summarize recent alerts.
+summarize recent alerts. Run `claude mcp list` to confirm it is connected, then
+ask Claude Code, for example, "What Cisco vulnerabilities were added recently?"
 
 ## Agent Skill
 
@@ -93,7 +94,7 @@ reachable from your account.
 
    ```python
    import sys
-   sys.path.insert(0, "/home/USERNAME/PATH/TO/final_project")
+   sys.path.insert(0, "/home/USERNAME/Final_project")
    from app import app as application
    ```
 
@@ -103,8 +104,49 @@ reachable from your account.
 
 To update, run `git pull`, reinstall requirements if they changed and reload.
 
+## Security
+
+- Passwords are stored as salted hashes (Werkzeug).
+- Every POST form carries a CSRF token (Flask-WTF), and watch items are removed
+  with a POST request, not a link.
+- `SECRET_KEY` comes from `.env`, which is not committed. Debug mode is off
+  unless `FLASK_DEBUG=1` is set.
+
 ## Known limitations
 
-- Forms do not yet have CSRF protection, and removing a watch item uses a link.
 - The feed is downloaded on each page load; caching is not implemented.
 - "Overdue" means the CISA due date has passed. The app does not track patching.
+
+## Instructor feedback and how I applied it
+
+The outline was approved with required changes for the graduate level:
+
+| Feedback | What I changed |
+|---|---|
+| Add an Agent Skill alongside the MCP server | Added the `kev-watchlist-triage` skill, which writes a weekly report of new and overdue watchlist matches |
+| Plan a public deployment with instructions | Added PythonAnywhere deployment steps to this README |
+| Pick one API and say why | Removed the NVD attack-vector data and kept only CISA KEV (free, no key, no rate limits) |
+| Say why Flask | Added the reason above and to the outline |
+
+I also dropped severity filtering, because KEV has no severity score, and added
+ranked, overdue watchlist matches instead. The commit history shows the project
+before the feedback (`cd7902f`) and each change after it.
+
+## AI Usage
+
+I wrote the first version of the dashboard myself: the Flask app, the login and
+watchlist forms, the templates and the MCP server.
+
+I used Claude Code (Anthropic) to revise the project after the instructor's
+feedback. Claude Code wrote:
+
+- the change to CISA KEV as the only data source (`kev.py`), with vendor and
+  product filtering, ranked watchlist matches and overdue flags
+- the `kev-watchlist-triage` Agent Skill and its report script, adapted from the
+  skill I built with the Hermes agent in the Hermes Lab
+- the unit tests and the CSRF protection
+- this README and `CODE_AND_PROJECT_WALKTHROUGH.md`
+
+I also used Claude to help word the revised project outline, which I then edited
+down to one page. I ran the app, the tests, the MCP server and the skill myself,
+and I reviewed the code so I can explain how each part works.

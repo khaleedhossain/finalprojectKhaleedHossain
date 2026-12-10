@@ -170,7 +170,11 @@ A GET request:
 
 ### `/watch/<int:item_id>/delete`
 
-This route finds a watch item using both the item ID and the current user ID. It is important to filter by `user_id` so one user cannot delete another user's item.
+This route accepts only POST requests, sent by the Remove button's small form. It finds a watch item using both the item ID and the current user ID. It is important to filter by `user_id` so one user cannot delete another user's item.
+
+### CSRF protection
+
+`CSRFProtect(app)` from Flask-WTF checks every POST request for a secret token. Each form includes it with `<input type="hidden" name="csrf_token" value="{{ csrf_token() }}">`. A request without a valid token gets a 400 error, so another website cannot make a logged-in user's browser submit these forms. Using POST for removal matters for the same reason: a link (GET request) could be triggered by an image tag on any page.
 
 ## 7. How Jinja templates work
 
