@@ -14,6 +14,7 @@ from flask_login import (
     logout_user,
 )
 from flask_sqlalchemy import SQLAlchemy
+from flask_wtf.csrf import CSRFProtect
 from werkzeug.security import check_password_hash, generate_password_hash
 
 from kev import build_history, fetch_catalog, filter_records, match_watchlist
@@ -29,6 +30,9 @@ app.config["SQLALCHEMY_DATABASE_URI"] = os.environ.get(
     "DATABASE_URL", f"sqlite:///{os.path.join(BASE_DIR, 'app.db')}"
 )
 app.config["SQLALCHEMY_TRACK_MODIFICATIONS"] = False
+
+# Every POST form must include a CSRF token.
+csrf = CSRFProtect(app)
 
 # Database and auth setup
 db = SQLAlchemy(app)
@@ -195,7 +199,7 @@ def vendor_detail():
     )
 
 
-@app.route("/watch/<int:item_id>/delete")
+@app.route("/watch/<int:item_id>/delete", methods=["POST"])
 @login_required
 def delete_watch_item(item_id):
     item = WatchItem.query.filter_by(id=item_id, user_id=current_user.id).first()

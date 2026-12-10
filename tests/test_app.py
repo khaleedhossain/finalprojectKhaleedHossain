@@ -56,6 +56,8 @@ class MatchingTests(unittest.TestCase):
 class WebTests(unittest.TestCase):
     def setUp(self):
         app.config["TESTING"] = True
+        # The form tests post without a token; CsrfTests checks the token.
+        app.config["WTF_CSRF_ENABLED"] = False
         with app.app_context():
             db.drop_all()
             db.create_all()
@@ -88,6 +90,30 @@ class WebTests(unittest.TestCase):
         fetch.return_value = None
         page = self.client.get("/dashboard").get_data(as_text=True)
         self.assertIn("CISA feed unavailable", page)
+
+    def test_remove_watch_item(self, _):
+        self.log_in()
+        self.client.post("/dashboard", data={"vendor": "Microsoft", "product": "Windows"})
+        self.assertEqual(self.client.get("/watch/1/delete").status_code, 405)
+        page = self.client.post("/watch/1/delete", follow_redirects=True).get_data(as_text=True)
+        self.assertIn("Watch item removed.", page)
+
+
+class CsrfTests(unittest.TestCase):
+    def setUp(self):
+        app.config["TESTING"] = True
+        app.config["WTF_CSRF_ENABLED"] = True
+        self.client = app.test_client()
+
+    def tearDown(self):
+        app.config["WTF_CSRF_ENABLED"] = False
+
+    def test_post_without_token_is_rejected(self):
+        response = self.client.post("/login", data={"username": "a", "password": "b"})
+        self.assertEqual(response.status_code, 400)
+
+    def test_forms_include_token(self):
+        self.assertIn('name="csrf_token"', self.client.get("/login").get_data(as_text=True))
 
 
 if __name__ == "__main__":

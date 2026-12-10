@@ -42,6 +42,7 @@
   <section class="panel">
     <h2>Add watch item</h2>
     <form method="post" action="{{ url_for('dashboard') }}" class="watch-form">
+      <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
       <input type="text" name="vendor" placeholder="Vendor" required>
       <input type="text" name="product" placeholder="Product" required>
       <button type="submit">Add</button>
@@ -108,7 +109,10 @@
             <a class="vendor-link" href="{{ url_for('vendor_detail', name=item.vendor) }}">{{ item.vendor }}</a>
             / {{ item.product }}
           </span>
-          <a class="remove-link" href="{{ url_for('delete_watch_item', item_id=item.id) }}">Remove</a>
+          <form method="post" action="{{ url_for('delete_watch_item', item_id=item.id) }}">
+            <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+            <button type="submit" class="remove-link">Remove</button>
+          </form>
         </div>
       {% else %}
         <p>No items saved yet.</p>
